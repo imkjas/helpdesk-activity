@@ -3,6 +3,7 @@ package com.exist.helpdesk_activity.controller;
 import com.exist.helpdesk_activity.dto.TicketDTO;
 import com.exist.helpdesk_activity.service.TicketService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -37,12 +38,14 @@ public class TicketController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<TicketDTO>> searchTickets(
+    public Page<TicketDTO> searchTickets(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long createdById,
             @RequestParam(required = false) Long assignedToId,
-            @RequestParam(required = false) String title) {
-        return ResponseEntity.ok(ticketService.searchTickets(status, createdById, assignedToId, title));
+            @RequestParam(required = false) String title,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size) {
+        return ticketService.searchTickets(status, createdById, assignedToId, title, page, size);
     }
 
     @PostMapping

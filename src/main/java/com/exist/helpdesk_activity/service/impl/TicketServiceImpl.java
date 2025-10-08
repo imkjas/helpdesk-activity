@@ -9,9 +9,12 @@ import com.exist.helpdesk_activity.model.Ticket;
 import com.exist.helpdesk_activity.repository.EmployeeRepository;
 import com.exist.helpdesk_activity.repository.TicketRepository;
 import com.exist.helpdesk_activity.specification.TicketSpecification;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -60,11 +63,11 @@ public class TicketServiceImpl implements TicketService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TicketDTO> searchTickets(String status, Long createdById, Long assignedToId, String title) {
+    public Page<TicketDTO> searchTickets(String status, Long createdById, Long assignedToId, String title, int page, int size) {
         Specification<Ticket> spec = TicketSpecification.filterTickets(status, createdById, assignedToId, title);
-        return ticketRepository.findAll(spec).stream()
-                .map(this::convertToDTO)
-                .collect(Collectors.toList());
+        Pageable pageable = PageRequest.of(page, size);
+        return ticketRepository.findAll(spec, pageable)
+                .map(this::convertToDTO);
     }
 
     @Override
