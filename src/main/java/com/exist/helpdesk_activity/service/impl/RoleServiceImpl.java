@@ -5,7 +5,7 @@ import com.exist.helpdesk_activity.service.RoleService;
 import com.exist.helpdesk_activity.dto.RoleDTO;
 import com.exist.helpdesk_activity.model.Role;
 import com.exist.helpdesk_activity.repository.RoleRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -21,6 +21,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<RoleDTO> getAllRoles() {
         return roleRepository.findAll().stream()
                 .map(this::convertToDTO)
@@ -28,6 +29,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public RoleDTO getRoleById(Long id) {
         Role role = roleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found with id: " + id));

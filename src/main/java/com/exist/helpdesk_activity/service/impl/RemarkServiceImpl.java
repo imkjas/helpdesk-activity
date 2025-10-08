@@ -9,7 +9,7 @@ import com.exist.helpdesk_activity.model.Ticket;
 import com.exist.helpdesk_activity.repository.EmployeeRepository;
 import com.exist.helpdesk_activity.repository.RemarkRepository;
 import com.exist.helpdesk_activity.repository.TicketRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -40,12 +40,14 @@ public class RemarkServiceImpl implements RemarkService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<RemarkDTO> getRemarksByTicket(Long ticketId) {
         return remarkRepository.findByTicket_TicketId(ticketId).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
 
+    @Override
     public RemarkDTO addRemark(Long ticketId, RemarkDTO dto, Long currentUserId) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found"));
@@ -67,6 +69,18 @@ public class RemarkServiceImpl implements RemarkService {
             throw new ResourceNotFoundException("Remark not found with id: " + id);
         }
         remarkRepository.deleteById(id);
+    }
+
+    @Override
+    public RemarkDTO updateRemark(Long remarkId, RemarkDTO dto) {
+        Remark remark = remarkRepository.findById(remarkId)
+                .orElseThrow(() -> new ResourceNotFoundException("Remark not found with id: " + remarkId ));
+        if (dto.getRemarkText() != null) {
+            remark.setRemarkText(dto.getRemarkText());
+        }
+
+        Remark updated = remarkRepository.save(remark);
+        return convertToDTO(updated);
     }
 
     private RemarkDTO convertToDTO(Remark remark) {

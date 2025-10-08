@@ -8,11 +8,8 @@ import com.exist.helpdesk_activity.repository.TicketRepository;
 import java.util.List;
 
 public interface RemarkService {
-
-    void setRemarkRepository(RemarkRepository remarkRepository);
-    void setTicketRepository(TicketRepository ticketRepository);
-    void setEmployeeRepository(EmployeeRepository employeeRepository);
     List<RemarkDTO> getRemarksByTicket(Long ticketId);
     RemarkDTO addRemark(Long ticketId, RemarkDTO dto, Long currentUserId);
     void deleteRemark(Long id);
+    RemarkDTO updateRemark(Long remarkId, RemarkDTO dto);
 }

@@ -8,7 +8,7 @@ import com.exist.helpdesk_activity.model.Employee;
 import com.exist.helpdesk_activity.model.Role;
 import com.exist.helpdesk_activity.repository.EmployeeRepository;
 import com.exist.helpdesk_activity.repository.RoleRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,6 +26,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         this.roleRepository = roleRepository;
     }
     @Override
+    @Transactional(readOnly = true)
     public List<EmployeeDTO> getAllEmployees() {
         return employeeRepository.findAll().stream()
                 .map(this::convertToDTO)
@@ -33,6 +34,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EmployeeDTO getEmployeeById(Long id) {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));

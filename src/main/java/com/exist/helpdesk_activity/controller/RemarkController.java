@@ -30,6 +30,13 @@ public class RemarkController {
                 .body(remarkService.addRemark(ticketId, dto, currentUserId));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<RemarkDTO> updateRemark(
+            @PathVariable Long id,
+            @Validated(RemarkDTO.OnUpdate.class) @RequestBody RemarkDTO dto) {
+        return ResponseEntity.ok(remarkService.updateRemark(id, dto));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteRemark(@PathVariable Long id) {
         remarkService.deleteRemark(id);

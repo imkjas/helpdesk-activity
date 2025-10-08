@@ -9,7 +9,7 @@ import com.exist.helpdesk_activity.model.Ticket;
 import com.exist.helpdesk_activity.repository.EmployeeRepository;
 import com.exist.helpdesk_activity.repository.TicketRepository;
 import com.exist.helpdesk_activity.specification.TicketSpecification;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -27,6 +27,7 @@ public class TicketServiceImpl implements TicketService {
     private EmployeeRepository employeeRepository;
 
     @Override
+    @Transactional(readOnly = true)
     public List<TicketDTO> getAllTickets() {
         return ticketRepository.findAll().stream()
                 .map(this::convertToDTO)
@@ -34,6 +35,7 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public TicketDTO getTicketById(Long id) {
         Ticket ticket = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with id: " + id));
@@ -41,6 +43,7 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TicketDTO> getTicketsByCreatedBy(Long employeeId) {
         return ticketRepository.findByCreatedBy_EmployeeId(employeeId).stream()
                 .map(this::convertToDTO)
@@ -48,6 +51,7 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TicketDTO> getTicketsByAssignedTo(Long employeeId) {
         return ticketRepository.findByAssignedTo_EmployeeId(employeeId).stream()
                 .map(this::convertToDTO)
@@ -55,6 +59,7 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TicketDTO> searchTickets(String status, Long createdById, Long assignedToId, String title) {
         Specification<Ticket> spec = TicketSpecification.filterTickets(status, createdById, assignedToId, title);
         return ticketRepository.findAll(spec).stream()
