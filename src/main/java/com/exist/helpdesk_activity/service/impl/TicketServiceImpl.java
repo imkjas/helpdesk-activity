@@ -88,7 +88,7 @@ public class TicketServiceImpl implements TicketService {
         } else {
             // Default: assign to first admin found
             Employee admin = employeeRepository.findAll().stream()
-                    .filter(e -> e.getUserType() == Employee.UserType.ADMIN)
+                    //.filter(e -> e.getUserType() == Employee.UserType.ADMIN)
                     .findFirst()
                     .orElseThrow(() -> new ResourceNotFoundException("No admin found"));
             ticket.setAssignedTo(admin);

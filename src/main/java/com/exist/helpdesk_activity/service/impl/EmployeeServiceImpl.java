@@ -110,7 +110,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         dto.setEmployeeId(employee.getEmployeeId());
         dto.setUsername(employee.getUsername());
         dto.setEmail(employee.getEmail());
-        dto.setUserType(employee.getUserType().name());
+        //dto.setUserType(employee.getUserType().name());
         dto.setFirstName(employee.getFirstName());
         dto.setLastName(employee.getLastName());
         dto.setAge(employee.getAge());
@@ -131,7 +131,6 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setUsername(dto.getUsername());
         employee.setPassword(dto.getPassword());
         employee.setEmail(dto.getEmail());
-        employee.setUserType(Employee.UserType.valueOf(dto.getUserType()));
         employee.setFirstName(dto.getFirstName());
         employee.setLastName(dto.getLastName());
         employee.setAge(dto.getAge());

@@ -19,7 +19,6 @@ public class RemarkDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    // Validation groups
     public interface OnCreate {}
     public interface OnUpdate {}
 }

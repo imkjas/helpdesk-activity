@@ -3,6 +3,10 @@ package com.exist.helpdesk_activity.model;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 @Entity
@@ -24,10 +28,6 @@ public class Employee {
     @Column(unique = true, nullable = false)
     private String email;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private UserType userType;
-
     @Column(nullable = false)
     private String firstName;
 
@@ -44,8 +44,8 @@ public class Employee {
     @Column(nullable = false)
     private EmploymentStatus employmentStatus;
 
-    @ManyToOne
-    @JoinColumn(name = "role_id")
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "role_id", nullable = false)
     private Role role;
 
     @OneToMany(mappedBy = "createdBy", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
@@ -69,14 +69,18 @@ public class Employee {
         updatedAt = LocalDateTime.now();
     }
 
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        if (role != null) {
+            return Collections.singletonList(
+                    new SimpleGrantedAuthority("ROLE_" + role.getEmployees())
+            );
+        }
+        return Collections.emptyList();
+    }
+
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
-    }
-
-    public enum UserType {
-        ADMIN,
-        EMPLOYEE
     }
 
     public enum EmploymentStatus {

@@ -19,9 +19,6 @@ public class EmployeeDTO {
     @Email(message = "Invalid email format")
     private String email;
 
-    @NotBlank(message = "User type is required", groups = OnCreate.class)
-    private String userType;
-
     @NotBlank(message = "First name is required", groups = OnCreate.class)
     private String firstName;
 
@@ -39,6 +36,7 @@ public class EmployeeDTO {
     @NotBlank(message = "Employment status is required", groups = OnCreate.class)
     private String employmentStatus;
 
+    @NotNull(message = "Role is required", groups = OnCreate.class)
     private Long roleId;
     private String roleName;
     private LocalDateTime createdAt;
