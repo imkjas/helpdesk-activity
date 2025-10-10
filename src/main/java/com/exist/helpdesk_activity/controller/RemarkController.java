@@ -24,10 +24,9 @@ public class RemarkController {
     @PostMapping("/ticket/{ticketId}")
     public ResponseEntity<RemarkDTO> addRemark(
             @PathVariable Long ticketId,
-            @Validated(RemarkDTO.OnCreate.class) @RequestBody RemarkDTO dto,
-            @RequestParam Long currentUserId) {
+            @Validated(RemarkDTO.OnCreate.class) @RequestBody RemarkDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(remarkService.addRemark(ticketId, dto, currentUserId));
+                .body(remarkService.addRemark(ticketId, dto));
     }
 
     @PutMapping("/{id}")

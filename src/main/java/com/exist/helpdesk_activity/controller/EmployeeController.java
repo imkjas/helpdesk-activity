@@ -26,6 +26,11 @@ public class EmployeeController {
         return ResponseEntity.ok(employeeService.getEmployeeById(id));
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<EmployeeDTO> getOwnProfile() {
+        return ResponseEntity.ok(employeeService.getOwnProfile());
+    }
+
     @PostMapping
     public ResponseEntity<EmployeeDTO> createEmployee(
             @Validated(EmployeeDTO.OnCreate.class) @RequestBody EmployeeDTO dto) {
