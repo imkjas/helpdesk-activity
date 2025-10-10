@@ -10,6 +10,10 @@ import com.exist.helpdesk_activity.repository.EmployeeRepository;
 import com.exist.helpdesk_activity.repository.RoleRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -19,14 +23,20 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
 
     // Constructor injection - Best practice (immutable dependencies)
-    public EmployeeServiceImpl (EmployeeRepository employeeRepository, RoleRepository roleRepository) {
+    public EmployeeServiceImpl (EmployeeRepository employeeRepository,
+                                RoleRepository roleRepository,
+                                PasswordEncoder passwordEncoder) {
         this.employeeRepository = employeeRepository;
         this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
     }
+
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public List<EmployeeDTO> getAllEmployees() {
         return employeeRepository.findAll().stream()
                 .map(this::convertToDTO)
@@ -35,13 +45,26 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or authentication.name == @employeeRepository.findById(#id).orElse(null)?.username")
     public EmployeeDTO getEmployeeById(Long id) {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));
         return convertToDTO(employee);
     }
 
+    //View Own Profile Method
     @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE)")
+    public EmployeeDTO getOwnProfile() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        Employee employee = employeeRepository.findByUsername(username)
+                .orElseThrow(() ->new ResourceNotFoundException("Employee not found"));
+        return convertToDTO(employee);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public EmployeeDTO createEmployee(EmployeeDTO dto) {
         if (employeeRepository.existsByUsername(dto.getUsername())) {
             throw new DuplicateResourceException("Username already exists");
@@ -51,11 +74,13 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
 
         Employee employee = convertToEntity(dto);
+        employee.setPassword(passwordEncoder.encode(dto.getPassword()));
         Employee saved = employeeRepository.save(employee);
         return convertToDTO(saved);
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public EmployeeDTO updateEmployee(Long id, EmployeeDTO dto) {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found with id: " + id));
@@ -86,6 +111,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteEmployee(Long id) {
         if (!employeeRepository.existsById(id)) {
             throw new ResourceNotFoundException("Employee not found with id: " + id);
@@ -94,6 +120,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public EmployeeDTO assignRole(Long employeeId, Long roleId) {
         Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
@@ -128,6 +155,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private Employee convertToEntity(EmployeeDTO dto) {
         Employee employee = new Employee();
+        dto.setEmployeeId(employee.getEmployeeId());
         employee.setUsername(dto.getUsername());
         employee.setPassword(dto.getPassword());
         employee.setEmail(dto.getEmail());

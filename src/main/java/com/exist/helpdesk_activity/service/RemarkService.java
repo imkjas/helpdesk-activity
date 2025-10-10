@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface RemarkService {
     List<RemarkDTO> getRemarksByTicket(Long ticketId);
-    RemarkDTO addRemark(Long ticketId, RemarkDTO dto, Long currentUserId);
+    RemarkDTO addRemark(Long ticketId, RemarkDTO dto);
     void deleteRemark(Long id);
     RemarkDTO updateRemark(Long remarkId, RemarkDTO dto);
 }

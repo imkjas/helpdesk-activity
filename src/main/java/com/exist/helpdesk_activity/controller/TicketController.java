@@ -53,7 +53,7 @@ public class TicketController {
             @Validated(TicketDTO.OnCreate.class) @RequestBody TicketDTO dto,
             @RequestParam Long currentUserId) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ticketService.createTicket(dto, currentUserId));
+                .body(ticketService.createTicket(dto));
     }
 
     @PutMapping("/{id}")
@@ -61,7 +61,7 @@ public class TicketController {
             @PathVariable Long id,
             @Validated(TicketDTO.OnUpdate.class) @RequestBody TicketDTO dto,
             @RequestParam Long currentUserId) {
-        return ResponseEntity.ok(ticketService.updateTicket(id, dto, currentUserId));
+        return ResponseEntity.ok(ticketService.updateTicket(id, dto));
     }
 
     @PostMapping("/{ticketId}/assign/{employeeId}")
@@ -69,7 +69,7 @@ public class TicketController {
             @PathVariable Long ticketId,
             @PathVariable Long employeeId,
             @RequestParam Long currentUserId) {
-        return ResponseEntity.ok(ticketService.assignTicket(ticketId, employeeId, currentUserId));
+        return ResponseEntity.ok(ticketService.assignTicket(ticketId, employeeId));
     }
 
     @DeleteMapping("/{id}")

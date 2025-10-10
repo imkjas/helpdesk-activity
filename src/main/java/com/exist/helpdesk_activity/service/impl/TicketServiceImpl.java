@@ -1,6 +1,7 @@
 package com.exist.helpdesk_activity.service.impl;
 
 import com.exist.helpdesk_activity.exception.ResourceNotFoundException;
+import com.exist.helpdesk_activity.exception.ForbiddenException;
 import com.exist.helpdesk_activity.service.TicketService;
 import com.exist.helpdesk_activity.dto.RemarkDTO;
 import com.exist.helpdesk_activity.dto.TicketDTO;
@@ -11,11 +12,14 @@ import com.exist.helpdesk_activity.repository.TicketRepository;
 import com.exist.helpdesk_activity.specification.TicketSpecification;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -29,24 +33,52 @@ public class TicketServiceImpl implements TicketService {
     @Autowired
     private EmployeeRepository employeeRepository;
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<TicketDTO> getAllTickets() {
-        return ticketRepository.findAll().stream()
-                .map(this::convertToDTO)
-                .collect(Collectors.toList());
+    private Employee getCurrentEmployee() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String username = auth.getName();
+        return employeeRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+    public List<TicketDTO> getAllTickets() {
+        Employee currentEmployee = getCurrentEmployee();
+
+        if (currentEmployee.getRole().getRoleName().equals("ADMIN")) {
+            return ticketRepository.findAll().stream()
+                    .filter(t -> t.getStatus() == Ticket.TicketStatus.FILED ||
+                            t.getStatus() == Ticket.TicketStatus.INPROGRESS ||
+                            t.getStatus() == Ticket.TicketStatus.CLOSED)
+                    .map(this::convertToDTO)
+                    .collect(Collectors.toList());
+        } else {
+            return ticketRepository.findAll().stream()
+                    .filter(t -> t.getCreatedBy().getEmployeeId().equals(currentEmployee.getEmployeeId()) ||
+                                        t.getAssignedTo().getEmployeeId().equals(currentEmployee.getEmployeeId()))
+                    .map(this::convertToDTO)
+                    .collect(Collectors.toList());
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
     public TicketDTO getTicketById(Long id) {
         Ticket ticket = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with id: " + id));
+
+        Employee currentEmployee = getCurrentEmployee();
+        if (!canAccessTicket(ticket, currentEmployee)) {
+            throw new ForbiddenException("You cannot access this ticket");
+        }
         return convertToDTO(ticket);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
     public List<TicketDTO> getTicketsByCreatedBy(Long employeeId) {
         return ticketRepository.findByCreatedBy_EmployeeId(employeeId).stream()
                 .map(this::convertToDTO)
@@ -55,6 +87,7 @@ public class TicketServiceImpl implements TicketService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
     public List<TicketDTO> getTicketsByAssignedTo(Long employeeId) {
         return ticketRepository.findByAssignedTo_EmployeeId(employeeId).stream()
                 .map(this::convertToDTO)
@@ -63,6 +96,7 @@ public class TicketServiceImpl implements TicketService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<TicketDTO> searchTickets(String status, Long createdById, Long assignedToId, String title, int page, int size) {
         Specification<Ticket> spec = TicketSpecification.filterTickets(status, createdById, assignedToId, title);
         Pageable pageable = PageRequest.of(page, size);
@@ -71,24 +105,22 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
-    public TicketDTO createTicket(TicketDTO dto, Long currentUserId) {
-        Employee creator = employeeRepository.findById(currentUserId)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+    public TicketDTO createTicket(TicketDTO dto) {
+        Employee creator = getCurrentEmployee();
 
         Ticket ticket = new Ticket();
         ticket.setTitle(dto.getTitle());
         ticket.setBody(dto.getBody());
         ticket.setCreatedBy(creator);
 
-        // Assign to specified employee or default to first admin
         if (dto.getAssignedToId() != null) {
             Employee assignee = employeeRepository.findById(dto.getAssignedToId())
                     .orElseThrow(() -> new ResourceNotFoundException("Assignee not found"));
             ticket.setAssignedTo(assignee);
         } else {
-            // Default: assign to first admin found
-            Employee admin = employeeRepository.findAll().stream()
-                    //.filter(e -> e.getUserType() == Employee.UserType.ADMIN)
+            // First admin
+            Employee admin = employeeRepository.findByRole_RoleName("ADMIN").stream()
                     .findFirst()
                     .orElseThrow(() -> new ResourceNotFoundException("No admin found"));
             ticket.setAssignedTo(admin);
@@ -103,19 +135,24 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
-    public TicketDTO updateTicket(Long id, TicketDTO dto, Long currentUserId) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+    public TicketDTO updateTicket(Long id, TicketDTO dto) {
         Ticket ticket = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with id: " + id));
 
-        Employee updater = employeeRepository.findById(currentUserId)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+        Employee updater = getCurrentEmployee();
+
+        if (!canModifyTicket(ticket, updater)) {
+            throw new ForbiddenException("You cannot modify this ticket");
+        }
 
         if (dto.getTitle() != null) ticket.setTitle(dto.getTitle());
         if (dto.getBody() != null) ticket.setBody(dto.getBody());
         if (dto.getStatus() != null) {
             ticket.setStatus(Ticket.TicketStatus.valueOf(dto.getStatus()));
         }
-        if (dto.getAssignedToId() != null) {
+
+        if (dto.getAssignedToId() != null && updater.getRole().getRoleName().equals("ADMIN")) {
             Employee assignee = employeeRepository.findById(dto.getAssignedToId())
                     .orElseThrow(() -> new ResourceNotFoundException("Assignee not found"));
             ticket.setAssignedTo(assignee);
@@ -128,13 +165,13 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
-    public TicketDTO assignTicket(Long ticketId, Long employeeId, Long currentUserId) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public TicketDTO assignTicket(Long ticketId, Long employeeId) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found"));
         Employee assignee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
-        Employee updater = employeeRepository.findById(currentUserId)
-                .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
+        Employee updater = getCurrentEmployee();
 
         ticket.setAssignedTo(assignee);
         ticket.setUpdatedBy(updater);
@@ -144,12 +181,29 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteTicket(Long id) {
         if (!ticketRepository.existsById(id)) {
             throw new ResourceNotFoundException("Ticket not found with id: " + id);
         }
         ticketRepository.deleteById(id);
     }
+
+    private boolean canAccessTicket(Ticket ticket, Employee employee) {
+        if (employee.getRole().getRoleName().equals("ADMIN")) {
+            return true;
+        }
+        return ticket.getCreatedBy().getEmployeeId().equals(employee.getEmployeeId()) ||
+                ticket.getAssignedTo().getEmployeeId().equals(employee.getEmployeeId());
+    }
+
+    private boolean canModifyTicket(Ticket ticket, Employee employee) {
+        if (employee.getRole().getRoleName().equals("ADMIN")) {
+            return true;
+        }
+        return ticket.getAssignedTo().getEmployeeId().equals(employee.getEmployeeId());
+    }
+
     private TicketDTO convertToDTO(Ticket ticket) {
         TicketDTO dto = new TicketDTO();
         dto.setTicketId(ticket.getTicketId());

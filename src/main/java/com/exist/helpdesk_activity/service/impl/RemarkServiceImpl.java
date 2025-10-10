@@ -1,6 +1,7 @@
 package com.exist.helpdesk_activity.service.impl;
 
 import com.exist.helpdesk_activity.exception.ResourceNotFoundException;
+import com.exist.helpdesk_activity.exception.ForbiddenException;
 import com.exist.helpdesk_activity.service.RemarkService;
 import com.exist.helpdesk_activity.dto.RemarkDTO;
 import com.exist.helpdesk_activity.model.Employee;
@@ -9,8 +10,11 @@ import com.exist.helpdesk_activity.model.Ticket;
 import com.exist.helpdesk_activity.repository.EmployeeRepository;
 import com.exist.helpdesk_activity.repository.RemarkRepository;
 import com.exist.helpdesk_activity.repository.TicketRepository;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -19,7 +23,6 @@ import java.util.stream.Collectors;
 @Transactional
 public class RemarkServiceImpl implements RemarkService {
 
-    // Setter injection - Allows optional dependencies or reconfiguration
     private RemarkRepository remarkRepository;
     private TicketRepository ticketRepository;
     private EmployeeRepository employeeRepository;
@@ -39,8 +42,16 @@ public class RemarkServiceImpl implements RemarkService {
         this.employeeRepository = employeeRepository;
     }
 
+    private Employee getCurrentEmployee() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String username = auth.getName();
+        return employeeRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+    }
+
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
     public List<RemarkDTO> getRemarksByTicket(Long ticketId) {
         return remarkRepository.findByTicket_TicketId(ticketId).stream()
                 .map(this::convertToDTO)
@@ -48,11 +59,15 @@ public class RemarkServiceImpl implements RemarkService {
     }
 
     @Override
-    public RemarkDTO addRemark(Long ticketId, RemarkDTO dto, Long currentUserId) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+    public RemarkDTO addRemark(Long ticketId, RemarkDTO dto) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found"));
-        Employee creator = employeeRepository.findById(currentUserId)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+        Employee creator = getCurrentEmployee();
+
+        if (!canAccessTicket(ticket, creator)) {
+            throw new ForbiddenException("You cannot add remarks to this ticket");
+        }
 
         Remark remark = new Remark();
         remark.setTicket(ticket);
@@ -64,6 +79,7 @@ public class RemarkServiceImpl implements RemarkService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteRemark(Long id) {
         if (!remarkRepository.existsById(id)) {
             throw new ResourceNotFoundException("Remark not found with id: " + id);
@@ -72,6 +88,7 @@ public class RemarkServiceImpl implements RemarkService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
     public RemarkDTO updateRemark(Long remarkId, RemarkDTO dto) {
         Remark remark = remarkRepository.findById(remarkId)
                 .orElseThrow(() -> new ResourceNotFoundException("Remark not found with id: " + remarkId ));
@@ -81,6 +98,14 @@ public class RemarkServiceImpl implements RemarkService {
 
         Remark updated = remarkRepository.save(remark);
         return convertToDTO(updated);
+    }
+
+    private boolean canAccessTicket(Ticket ticket, Employee employee) {
+        if (employee.getRole().getRoleName().equals("ADMIN")) {
+            return true;
+        }
+        return ticket.getCreatedBy().getEmployeeId().equals(employee.getEmployeeId()) ||
+                ticket.getAssignedTo().getEmployeeId().equals(employee.getEmployeeId());
     }
 
     private RemarkDTO convertToDTO(Remark remark) {

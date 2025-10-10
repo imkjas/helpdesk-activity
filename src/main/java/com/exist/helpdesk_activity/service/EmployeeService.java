@@ -11,4 +11,5 @@ public interface EmployeeService {
     EmployeeDTO updateEmployee(Long id, EmployeeDTO dto);
     void deleteEmployee(Long id);
     EmployeeDTO assignRole(Long employeeId, Long roleId);
+    EmployeeDTO getOwnProfile();
 }

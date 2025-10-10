@@ -5,6 +5,7 @@ import com.exist.helpdesk_activity.service.RoleService;
 import com.exist.helpdesk_activity.dto.RoleDTO;
 import com.exist.helpdesk_activity.model.Role;
 import com.exist.helpdesk_activity.repository.RoleRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -22,6 +23,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN)")
     public List<RoleDTO> getAllRoles() {
         return roleRepository.findAll().stream()
                 .map(this::convertToDTO)
@@ -30,6 +32,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN)")
     public RoleDTO getRoleById(Long id) {
         Role role = roleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found with id: " + id));
@@ -37,6 +40,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN)")
     public RoleDTO createRole(RoleDTO dto) {
         Role role = convertToEntity(dto);
         Role saved = roleRepository.save(role);
@@ -44,6 +48,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN)")
     public RoleDTO updateRole(Long id, RoleDTO dto) {
         Role role = roleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found with id: " + id));
@@ -57,6 +62,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN)")
     public void deleteRole(Long id) {
         if (!roleRepository.existsById(id)) {
             throw new ResourceNotFoundException("Role not found with id: " + id);
